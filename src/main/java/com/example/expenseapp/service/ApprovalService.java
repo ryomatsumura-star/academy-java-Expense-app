@@ -74,7 +74,8 @@ public class ApprovalService {
 
     @Audited(action = AuditLogService.ACTION_EXPENSE_APPROVE, targetTable = AuditLogService.TABLE_EXPENSES, idParam = "expenseId")
     public Expense approve(Integer expenseId, LoginUser approver, Integer version, String comment) {
-        Expense expense = requirePendingExpenseForApproval(expenseId, approver, version);
+        Expense expense = requirePendingExpenseForApproval(expenseId, approver);
+        assertVersion(expense, version);
 
         ApprovalRoute currentStep = requireCurrentStep(expense);
         int maxStep = findMaxStep(expense.getApplicant().getDeptId());
@@ -89,14 +90,15 @@ public class ApprovalService {
                 ? ExpenseStatus.APPROVED
                 : ExpenseStatus.PENDING;
         expense.setStatus(newStatus);
-        assertUpdated(expenseMapper.updateById(expense));
+        assertUpdated(expenseMapper.updateWithVersion(expense));
 
         return loadAccessibleExpense(expenseId, approver.getUserId());
     }
 
     @Audited(action = AuditLogService.ACTION_EXPENSE_REJECT, targetTable = AuditLogService.TABLE_EXPENSES, idParam = "expenseId")
     public Expense reject(Integer expenseId, LoginUser approver, Integer version, String comment) {
-        Expense expense = requirePendingExpenseForApproval(expenseId, approver, version);
+        Expense expense = requirePendingExpenseForApproval(expenseId, approver);
+        assertVersion(expense, version);
         requireCurrentStep(expense);
 
         if (!StringUtils.hasText(comment)) {
@@ -112,7 +114,7 @@ public class ApprovalService {
                 normalizeComment(comment));
 
         expense.setStatus(ExpenseStatus.REJECTED);
-        assertUpdated(expenseMapper.updateById(expense));
+        assertUpdated(expenseMapper.updateWithVersion(expense));
 
         return loadAccessibleExpense(expenseId, approver.getUserId());
     }
@@ -122,7 +124,7 @@ public class ApprovalService {
                 .orElseThrow(() -> new ExpenseNotFoundException(expenseId));
     }
 
-    private Expense requirePendingExpenseForApproval(Integer expenseId, LoginUser approver, Integer version) {
+    private Expense requirePendingExpenseForApproval(Integer expenseId, LoginUser approver) {
         Expense expense = expenseMapper.findAccessibleByApprover(expenseId, approver.getUserId())
                 .orElseThrow(() -> new ExpenseNotFoundException(expenseId));
         if (!expense.getStatus().isPending()) {
@@ -157,6 +159,12 @@ public class ApprovalService {
             throw new IllegalArgumentException(messages.get("validation.comment.max"));
         }
         return trimmed;
+    }
+
+    private void assertVersion(Expense existing, Integer version) {
+        if (version == null || !version.equals(existing.getVersion())) {
+            throw new OptimisticLockException();
+        }
     }
 
     private void assertUpdated(int rows) {

@@ -4,8 +4,7 @@ public enum ExpenseStatus {
     DRAFT,
     PENDING,
     APPROVED,
-    REJECTED,
-    WITHDRAWN;
+    REJECTED;
 
     public boolean isEditable() {
         return this == DRAFT || this == REJECTED;
@@ -27,7 +26,4 @@ public enum ExpenseStatus {
         return this == REJECTED;
     }
 
-    public boolean isWithdrawn() {
-        return this == WITHDRAWN;
-    }
 }

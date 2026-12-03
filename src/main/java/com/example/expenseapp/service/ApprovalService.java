@@ -108,13 +108,6 @@ public class ApprovalService {
             );
         }
 
-        try {
-            Thread.sleep(5000);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new IllegalStateException(e);
-        }
-
         approvalHistoryRecorder.record(
                 expenseId,
                 approver.getUserId(),

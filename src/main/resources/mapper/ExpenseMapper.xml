@@ -147,7 +147,7 @@
     </sql>
 
     <sql id="lastSubmitAt">
-        SELECT MAX(sub.created_at)
+        SELECT MAX(sub.history_id)
         FROM approval_histories sub
         WHERE sub.expense_id = ${expenseRef}
         AND sub.action = 'SUBMIT'
@@ -295,6 +295,7 @@
               AND ah.approver_user_id = #{approverUserId}
               AND ah.action IN ('APPROVE', 'REJECT')
         )
+        AND e.status != 'WITHDRAWN'
         <include refid="keywordCondition"/>
         ORDER BY e.expense_id DESC
         LIMIT 100

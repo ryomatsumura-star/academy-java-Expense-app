@@ -122,6 +122,11 @@ public class ReceiptStorageService {
         } catch (IOException ignored) {
             return;
         }
+        try {
+            Files.deleteIfExists(expenseDir);
+        } catch (IOException ignored) {
+            return;
+        }
     }
 
     private boolean matchesSignature(byte[] content, String extension) {

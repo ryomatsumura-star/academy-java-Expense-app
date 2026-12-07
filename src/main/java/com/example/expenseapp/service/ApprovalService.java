@@ -125,6 +125,9 @@ public class ApprovalService {
     }
 
     private Expense requirePendingExpenseForApproval(Integer expenseId, LoginUser approver) {
+        if (!approver.isApprover()) {
+            throw new AccessDeniedException(messages.get("error.access.denied"));
+        }
         Expense expense = expenseMapper.findAccessibleByApprover(expenseId, approver.getUserId())
                 .orElseThrow(() -> new ExpenseNotFoundException(expenseId));
         if (!expense.getStatus().isPending()) {

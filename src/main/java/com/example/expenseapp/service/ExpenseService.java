@@ -110,6 +110,9 @@ public class ExpenseService {
         if (!existing.getStatus().isEditable()) {
             throw new InvalidExpenseStateException(existing.getStatus(), "expense.operation.submit");
         }
+
+        assertVersion(existing, version);
+
         if (existing.getDetails().isEmpty()) {
             throw new IllegalArgumentException(messages.get("validation.details.required"));
         }
@@ -120,7 +123,7 @@ public class ExpenseService {
 
         existing.setStatus(ExpenseStatus.PENDING);
         existing.setSubmittedAt(LocalDateTime.now());
-        assertUpdated(expenseMapper.updateById(existing));
+        assertUpdated(expenseMapper.updateWithVersion(existing));
 
         approvalHistoryRecorder.record(expenseId, user.getUserId(), ApprovalAction.SUBMIT, null);
         return requireOwnedExpense(expenseId, user.getUserId());

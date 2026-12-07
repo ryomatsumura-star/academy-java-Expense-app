@@ -70,7 +70,9 @@ public class SecurityConfig {
                 .sessionManagement(session -> session
                         .sessionFixation(sessionFixation -> sessionFixation.changeSessionId()))
                 .exceptionHandling(ex -> ex
-                        .accessDeniedPage("/403"))
+                        .accessDeniedHandler((request, response, accessDeniedException) -> {
+                            response.sendRedirect(request.getContextPath() + "/403");
+                        }))
                 .csrf(Customizer.withDefaults());
         return http.build();
     }

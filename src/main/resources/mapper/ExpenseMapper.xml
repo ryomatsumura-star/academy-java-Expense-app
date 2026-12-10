@@ -295,6 +295,7 @@
               AND ah.approver_user_id = #{approverUserId}
               AND ah.action IN ('APPROVE', 'REJECT')
         )
+        AND e.status != 'WITHDRAWN'
         <include refid="keywordCondition"/>
         ORDER BY e.expense_id DESC
         LIMIT 100

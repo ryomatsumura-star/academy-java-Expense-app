@@ -20,6 +20,7 @@ public class AuditLogService {
     public static final String ACTION_EXPENSE_SUBMIT = "EXPENSE_SUBMIT";
     public static final String ACTION_EXPENSE_APPROVE = "EXPENSE_APPROVE";
     public static final String ACTION_EXPENSE_REJECT = "EXPENSE_REJECT";
+    public static final String ACTION_EXPENSE_WITHDRAW = "EXPENSE_WITHDRAW";
 
     public static final String TABLE_USERS = "users";
     public static final String TABLE_EXPENSES = "expenses";

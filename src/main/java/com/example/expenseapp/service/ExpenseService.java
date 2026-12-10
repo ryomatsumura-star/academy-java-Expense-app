@@ -112,6 +112,9 @@ public class ExpenseService {
         if (!existing.getStatus().isEditable()) {
             throw new InvalidExpenseStateException(existing.getStatus(), "expense.operation.submit");
         }
+
+        assertVersion(existing, version);
+
         if (existing.getDetails().isEmpty()) {
             throw new IllegalArgumentException(messages.get("validation.details.required"));
         }
@@ -122,7 +125,7 @@ public class ExpenseService {
 
         existing.setStatus(ExpenseStatus.PENDING);
         existing.setSubmittedAt(LocalDateTime.now());
-        assertUpdated(expenseMapper.updateById(existing));
+        assertUpdated(expenseMapper.updateWithVersion(existing));
 
         approvalHistoryRecorder.record(expenseId, user.getUserId(), ApprovalAction.SUBMIT, null);
         return requireOwnedExpense(expenseId, user.getUserId());
@@ -193,15 +196,15 @@ public class ExpenseService {
     }
 
     private String normalizeComment(String comment) {
-    if (!StringUtils.hasText(comment)) {
-        return null;
+        if (!StringUtils.hasText(comment)) {
+            return null;
+        }
+        String trimmed = comment.trim();
+        if (trimmed.length() > 500) {
+            throw new IllegalArgumentException(messages.get("validation.comment.max"));
+        }
+        return trimmed;
     }
-    String trimmed = comment.trim();
-    if (trimmed.length() > 500) {
-        throw new IllegalArgumentException(messages.get("validation.comment.max"));
-    }
-    return trimmed;
-}
 
     private void assertVersion(Expense existing, Integer version) {
         if (version == null || !version.equals(existing.getVersion())) {

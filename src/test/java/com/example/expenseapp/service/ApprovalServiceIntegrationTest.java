@@ -8,10 +8,12 @@ import com.example.expenseapp.security.LoginUser;
 import com.example.expenseapp.service.dto.ExpenseSaveCommand;
 import com.example.expenseapp.support.AbstractMySqlIntegrationTest;
 import com.example.expenseapp.support.ExpenseTestDataFactory;
+import com.example.expenseapp.exception.ExpenseNotFoundException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.access.AccessDeniedException;
+
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -209,4 +211,42 @@ class ApprovalServiceIntegrationTest extends AbstractMySqlIntegrationTest {
         assertThatThrownBy(() -> approvalService.findProcessedExpenses(yamada, "yamada"))
                 .isInstanceOf(AccessDeniedException.class);
     }
+
+    @Test
+    void cannotProcessWithdrawnExpense() {
+        LoginUser yamada = loginAs("yamada");
+        var withdrawn = expenseService.withdraw(expenseId, yamada, expenseVersion, "取り下げ理由");
+
+        LoginUser sato = loginAs("sato");
+
+        // 承認
+        assertThatThrownBy(() -> approvalService.approve(withdrawn.getExpenseId(), sato, withdrawn.getVersion(), "承認"))
+                .isInstanceOf(ExpenseNotFoundException.class);
+
+        // 差戻し
+        assertThatThrownBy(() -> approvalService.reject(withdrawn.getExpenseId(), sato, withdrawn.getVersion(), "差戻し理由"))
+                .isInstanceOf(ExpenseNotFoundException.class);
+    }
+
+    @Test
+    void pendingExpensesExcludeWithdrawnExpense() {
+        LoginUser sato = loginAs("sato");
+
+        // 取り下げ前
+        assertThat(approvalService.findPendingExpenses(sato, null))
+                .extracting("expenseId")
+                .contains(expenseId);
+
+        // 取り下げ処理
+        LoginUser yamada = loginAs("yamada");
+        expenseService.withdraw(expenseId, yamada, expenseVersion, "取り下げ理由");
+
+        // 取り下げ後
+        loginAs("sato");
+
+        assertThat(approvalService.findPendingExpenses(sato, null))
+                .extracting("expenseId")
+                .doesNotContain(expenseId);
+    }
+
 }

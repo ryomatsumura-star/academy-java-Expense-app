@@ -23,6 +23,8 @@ import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.io.IOException;
+import org.springframework.web.bind.annotation.RequestBody;
+
 
 @Controller
 @RequestMapping("/expenses")
@@ -94,6 +96,7 @@ public class ExpenseController {
         var expense = expenseService.getExpenseForOwner(expenseId, loginUser);
         model.addAttribute("expense", expense);
         model.addAttribute("editable", expense.getStatus().isEditable());
+        model.addAttribute("withdrawable", expense.getStatus().isPending());
         return "expenses/detail";
     }
 
@@ -207,6 +210,23 @@ public class ExpenseController {
         try {
             expenseService.deleteReceipt(expenseId, loginUser, version, imageId);
             redirectAttributes.addFlashAttribute("successMessage", messages.get("expense.receipt.delete.success"));
+        } catch (IllegalArgumentException ex) {
+            redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
+        }
+        return "redirect:/expenses/" + expenseId;
+    }
+
+    @PostMapping("/{expenseId}/withdraw")
+    @PreAuthorize("@expenseAuthorizationService.canWithdraw(#expenseId, authentication.principal)")
+    public String withdrawExpense(
+            @PathVariable Integer expenseId,
+            @AuthenticationPrincipal LoginUser loginUser,
+            @RequestParam Integer version,
+            @RequestParam String comment,
+            RedirectAttributes redirectAttributes) {
+        try {
+            expenseService.withdraw(expenseId, loginUser, version, comment);
+            redirectAttributes.addFlashAttribute("successMessage", messages.get("expense.withdraw.success"));
         } catch (IllegalArgumentException ex) {
             redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
         }

@@ -21,6 +21,8 @@ import com.example.expenseapp.common.Messages;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.util.StringUtils;
+import org.springframework.security.access.AccessDeniedException;
 
 import java.io.IOException;
 import java.time.LocalDateTime;
@@ -193,6 +195,17 @@ public class ExpenseService {
         return detail;
     }
 
+    private String normalizeComment(String comment) {
+        if (!StringUtils.hasText(comment)) {
+            return null;
+        }
+        String trimmed = comment.trim();
+        if (trimmed.length() > 500) {
+            throw new IllegalArgumentException(messages.get("validation.comment.max"));
+        }
+        return trimmed;
+    }
+
     private void assertVersion(Expense existing, Integer version) {
         if (version == null || !version.equals(existing.getVersion())) {
             throw new OptimisticLockException();
@@ -205,4 +218,42 @@ public class ExpenseService {
         }
     }
 
+    @Audited(action = AuditLogService.ACTION_EXPENSE_WITHDRAW, targetTable = AuditLogService.TABLE_EXPENSES, idParam = "expenseId")
+    public Expense withdraw(Integer expenseId, LoginUser user, Integer version, String comment) {
+        Expense existing = requirePendingOwnedExpense(expenseId, user);
+        assertVersion(existing, version);
+
+        if (!StringUtils.hasText(comment)) {
+            throw new IllegalArgumentException(
+                    messages.get("validation.withdraw.comment.required")
+            );
+        }
+
+        String trimmed = normalizeComment(comment);
+
+        existing.setStatus(ExpenseStatus.WITHDRAWN);
+        assertUpdated(expenseMapper.updateWithVersion(existing));
+
+        approvalHistoryRecorder.record(
+                expenseId,
+                user.getUserId(),
+                ApprovalAction.WITHDRAW,
+                trimmed);
+
+        return requireOwnedExpense(expenseId, user.getUserId());
+    }
+
+    private Expense requirePendingOwnedExpense(Integer expenseId, LoginUser user) {
+        if (user.isApprover()) {
+            throw new AccessDeniedException(messages.get("error.access.denied"));
+        }
+
+        Expense expense = requireOwnedExpense(expenseId, user.getUserId());
+
+        if (!expense.getStatus().isPending()) {
+            throw new InvalidExpenseStateException(expense.getStatus(), "expense.operation.withdraw");
+        }
+
+        return expense;
+    }
 }

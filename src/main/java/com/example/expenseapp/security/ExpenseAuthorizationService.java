@@ -125,4 +125,14 @@ public class ExpenseAuthorizationService {
         }
         return expenseMapper.findByIdAndUserId(expenseId, loginUser.getUserId()).isPresent();
     }
+
+    public boolean canWithdraw(Integer expenseId, LoginUser loginUser) {
+        if (expenseId == null || loginUser == null) {
+            return false;
+        }
+        return expenseMapper.findByIdAndUserId(expenseId, loginUser.getUserId())
+                .map(expense -> expense.getStatus() != null && expense.getStatus().isPending())
+                .orElse(false);
+    }
+
 }
